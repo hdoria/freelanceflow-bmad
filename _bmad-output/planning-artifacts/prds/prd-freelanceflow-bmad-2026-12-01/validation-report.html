@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Validação do PRD: FreelanceFlow, carteira por cliente</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --surface: #ffffff;
+    --border: #e7e5e4;
+    --text: #1c1917;
+    --muted: #78716c;
+
+    --verdict-strong: #16a34a;
+    --verdict-adequate: #65a30d;
+    --verdict-thin: #d97706;
+    --verdict-broken: #dc2626;
+
+    --sev-low: #64748b;
+    --sev-medium: #ca8a04;
+    --sev-high: #ea580c;
+    --sev-critical: #dc2626;
+
+    --grade-exc: #16a34a;
+    --grade-good: #65a30d;
+    --grade-fair: #d97706;
+    --grade-poor: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 15px;
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
+
+  header.report-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  .title h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .title .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .grade {
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-weight: 600;
+    color: white;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .grade-excellent { background: var(--grade-exc); }
+  .grade-good { background: var(--grade-good); }
+  .grade-fair { background: var(--grade-fair); }
+  .grade-poor { background: var(--grade-poor); }
+
+  .synthesis {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 8px;
+    padding: 18px 22px;
+    margin-bottom: 24px;
+    font-size: 15.5px;
+  }
+  .synthesis p { margin: 0 0 10px; }
+  .synthesis p:last-child { margin-bottom: 0; }
+
+  .dimension-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .dim-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .dim-card .dim-name { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .dim-card .dim-verdict { font-size: 14px; font-weight: 600; }
+
+  section.dimension, section.reviewer-section { margin-bottom: 14px; }
+  section.dimension details, section.reviewer-section details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  section summary {
+    padding: 14px 20px;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  section summary::-webkit-details-marker { display: none; }
+  section summary::before {
+    content: "▸";
+    display: inline-block;
+    color: var(--muted);
+    transition: transform 0.15s ease;
+  }
+  section details[open] summary::before { transform: rotate(90deg); }
+  section summary h2 {
+    display: inline;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    flex: 1;
+  }
+  .verdict-pill {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: white;
+  }
+  .verdict-strong { background: var(--verdict-strong); }
+  .verdict-adequate { background: var(--verdict-adequate); }
+  .verdict-thin { background: var(--verdict-thin); }
+  .verdict-broken { background: var(--verdict-broken); }
+
+  .dim-body { padding: 4px 20px 18px; }
+  .dim-judgment { color: var(--text); font-size: 14.5px; }
+  .dim-judgment p { margin: 0 0 10px; }
+
+  .findings-list { padding: 0 20px 4px; }
+  article.finding {
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+  }
+  article.finding:first-child { border-top: none; }
+  article.finding header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .badge {
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+  }
+  .badge-sev-low { background: rgba(100, 116, 139, 0.12); color: var(--sev-low); }
+  .badge-sev-medium { background: rgba(202, 138, 4, 0.14); color: var(--sev-medium); }
+  .badge-sev-high { background: rgba(234, 88, 12, 0.14); color: var(--sev-high); }
+  .badge-sev-critical { background: rgba(220, 38, 38, 0.14); color: var(--sev-critical); }
+  .finding-title { margin: 0; font-size: 15px; font-weight: 500; flex: 1; min-width: 200px; }
+  .finding-location { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; color: var(--muted); }
+  .finding-note, .finding-fix { margin-top: 6px; font-size: 14px; }
+  .finding-fix strong { color: var(--muted); font-weight: 500; }
+
+  .reviewer-source {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  .mechanical {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-top: 24px;
+    font-size: 14px;
+  }
+  .mechanical h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .mechanical ul { margin: 0; padding-left: 20px; }
+  .mechanical li { margin-bottom: 4px; color: var(--text); }
+
+  footer.report-footer {
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  footer .meta { display: flex; gap: 24px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+  <div class="container">
+
+    <header class="report-header">
+      <div class="title">
+        <h1>PRD: FreelanceFlow, carteira por cliente: relatório de validação</h1>
+        <div class="subtitle">_bmad-output/planning-artifacts/prds/prd-freelanceflow-bmad-2026-12-01/prd.md</div>
+      </div>
+      <div class="grade grade-fair">Regular (Fair)</div>
+    </header>
+
+    <div class="synthesis">
+      <p>O PRD tem tese clara (separar o dinheiro em A cobrar, Cobrado e Recebido por Cliente, com valor congelado), Glossário forte, FRs com consequências testáveis e escopo honesto, inclusive o desvio do brief sobre a unidade de cobrança. O risco está na regra que o próprio PRD elege como a mais crítica: NFR-2 (conservação de valor) é contradita por FR-11 e pelo arredondamento de NFR-3, e alguns limites de FR-7 e FR-8 deixam o "pronto" ambíguo justamente onde as histórias e os testes automatizados vão se apoiar.</p>
+      <p>Nota sobre a nota: nenhuma dimensão ficou thin ou broken (quatro strong, três adequate). O grau Regular vem só do achado high em NFR-2 versus FR-11. Resolvido esse ponto, o PRD sobe para Bom ou Excelente. Só o revisor da rubrica rodou nesta validação, sem revisores extras.</p>
+    </div>
+
+    <div class="dimension-summary">
+      <div class="dim-card"><div class="dim-name">Prontidão para decisão</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">Substância sobre teatro</div><div class="dim-verdict" style="color: var(--verdict-strong)">strong</div></div>
+      <div class="dim-card"><div class="dim-name">Coerência estratégica</div><div class="dim-verdict" style="color: var(--verdict-strong)">strong</div></div>
+      <div class="dim-card"><div class="dim-name">Clareza de pronto</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">Honestidade de escopo</div><div class="dim-verdict" style="color: var(--verdict-strong)">strong</div></div>
+      <div class="dim-card"><div class="dim-name">Usabilidade a jusante</div><div class="dim-verdict" style="color: var(--verdict-adequate)">adequate</div></div>
+      <div class="dim-card"><div class="dim-name">Adequação de forma</div><div class="dim-verdict" style="color: var(--verdict-strong)">strong</div></div>
+    </div>
+
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Prontidão para decisão</h2>
+          <span class="verdict-pill verdict-adequate">adequate</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>As decisões principais estão escritas como decisões, com o que se perdeu: "a unidade de cobrança é a Tarefa" com a renúncia explícita a "horas soltas dentro de uma Tarefa" (§4.3), valor congelado (FR-9), apagar Cliente trocado por arquivar (§4.1, FR-3), recebimento só integral (FR-10, §8.2). §6 chama a perda de dados de "o maior risco do produto" em vez de suavizar. As perguntas de §10 são abertas de verdade, e as duas <code>[NOTE FOR PM]</code> caem em tensões reais (necessidade de fundo sem FR, exportar e importar).</p>
+            <p>O que falta é deixar as duas perguntas bloqueantes prontas para decidir. Quem for fechar o escopo dos épicos encontra a pergunta 1 sem opções e a pergunta 2 sem a marca de bloqueante.</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <h3 class="finding-title">Pergunta 1 sem opções nem recomendação</h3>
+              <span class="finding-location">§10 pergunta 1, §6, §8.2</span>
+            </header>
+            <div class="finding-note">O PRD diz que a falta de exportar e importar é "o maior risco do produto" e que "Bloqueia o fechamento de escopo dos épicos", mas não oferece alternativas para o decisor escolher. A <code>[NOTE FOR PM]</code> de §8.2 só diz que, se for requisito, "entra antes dos épicos como nova funcionalidade".</div>
+            <div class="finding-fix"><strong>Fix:</strong> listar 2 ou 3 opções com custo e risco de uma linha cada (por exemplo: a) exportar JSON manual e importar substituindo tudo; b) só exportar, sem importar; c) fora da v1 com aviso permanente na Carteira de que os dados vivem só neste navegador) e marcar a recomendada.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <h3 class="finding-title">Pergunta 2 não se declara bloqueante e omite a interação com idiomas</h3>
+              <span class="finding-location">§10 pergunta 2, FR-4, NFR-4</span>
+            </header>
+            <div class="finding-note">A triagem do memlog trata o símbolo de moeda como bloqueante de épicos, mas o texto de §10 não diz isso; quem lê só o PRD não sabe. Além disso, NFR-4 exige português e inglês, o que abre uma terceira opção (símbolo e formato por idioma) que a pergunta não menciona.</div>
+            <div class="finding-fix"><strong>Fix:</strong> acrescentar "Bloqueia os épicos" à pergunta 2 e listar as opções: <code>R$</code> fixo, <code>$</code> fixo, ou símbolo e formato numérico seguindo o idioma escolhido.</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Substância sobre teatro</h2>
+          <span class="verdict-pill verdict-strong">strong</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>Nada aqui é mobília. Não há seção de persona, por decisão; o único papel (§2) e os JTBD (§2.1) alimentam diretamente FR-1 a FR-12. A Visão (§1) é específica deste produto: nomeia o defeito atual ("Esse número nunca diminui quando o cliente paga", "esconde horas sem cliente como se valessem zero") e não serviria em outro PRD da categoria. Os NFRs são do produto, não boilerplate: NFR-1 justifica o "sem backend" pela privacidade dos valores, NFR-2 é uma regra de domínio, NFR-3 fixa a política de arredondamento. Não há seção de inovação ou diferenciação forçada. NFR-6 é o único requisito por adjetivo, e ele mesmo admite "Sem meta numérica definida" (tratado em Clareza de pronto).</p>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Coerência estratégica</h2>
+          <span class="verdict-pill verdict-strong">strong</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>A tese está em §1 e é sustentada até o fim: o número único de receita mente porque mistura trabalho e dinheiro, e a resposta são três estados disjuntos por Cliente, movidos à mão. O MVP é do tipo resolver um problema, e a ordem de §8.1 segue a tese (Cliente real, depois Carteira, depois Cobranças, depois continuidade dos dados), não "o mais fácil primeiro". As métricas são verificações de aceitação, e o PRD diz isso de frente ("Produto de exemplo, sem telemetria"), o que é coerente com os stakes. Há contramétricas reais: SM-C1 impede a cobrança automática ao mover para Done, e SM-C2 impede inflar A cobrar com o Timer ativo.</p>
+            <p>A lacuna estratégica (a "necessidade de fundo" de não depender de lembrar sozinho não tem FR) está declarada na <code>[NOTE FOR PM]</code> de FR-7 e na pergunta 9, com o motivo técnico (sem datas de trabalho). É uma lacuna honesta, não escondida; não gera achado.</p>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Clareza de pronto</h2>
+          <span class="verdict-pill verdict-adequate">adequate</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>Os FRs são em geral muito bons para quem vai escrever histórias: cada um tem consequências verificáveis, com fórmulas (FR-4), invariantes (FR-12 "A soma dos totais das Cobranças cobradas é igual ao Cobrado do Cliente", FR-13 "Tempo cobrado + tempo A cobrar = Tempo registrado") e casos de borda (FR-6 com <code>START_TIMER</code> em outra Tarefa e com Tarefa apagada). Não há "graceful" nem "user-friendly".</p>
+            <p>O problema está nas regras de dinheiro, que são o coração do produto e o alvo dos testes automatizados que NFR-2 exige. Escritas como estão, algumas consequências não podem ser todas verdadeiras ao mesmo tempo.</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">high</span>
+              <h3 class="finding-title">NFR-2 é contradita por FR-11</h3>
+              <span class="finding-location">§5 NFR-2, §4.3 FR-11</span>
+            </header>
+            <div class="finding-note">NFR-2 diz que "desfazer Cobrança só move valor entre A cobrar, Cobrado e Recebido, sem criar nem perder dinheiro" e que a soma dos três valores de um Cliente só muda com tempo não cobrado ou Taxa efetiva. FR-11 diz que, ao desfazer, o tempo "volta a ser A cobrar nas Tarefas que ainda existem e são faturáveis, valorizado pela Taxa efetiva atual". Três casos quebram a conservação no próprio ato de desfazer: (1) taxa mudou depois da Cobrança: Cobrado cai pelo valor congelado e A cobrar sobe por outro valor; (2) Tarefa apagada ou desmarcada como faturável: o valor some dos três estados; (3) Tarefa trocou de Cliente depois de cobrada: Cobrado cai no Cliente antigo e A cobrar sobe no novo (o addendum §6 confirma que "<code>unbilledSeconds</code> passa ao cliente novo"). Como NFR-2 manda cobrir essas regras com testes, a história de testes vai falhar ou alguém vai escolher a regra no código, sem decisão de produto.</div>
+            <div class="finding-fix"><strong>Fix:</strong> decidir e escrever uma das duas: a) NFR-2 lista "desfazer Cobrança" como exceção, que reavalia pela Taxa efetiva atual e pode mudar ou mover a soma entre Clientes, e FR-11 ganha consequências testáveis para os três casos; b) FR-11 só é permitido enquanto todas as Tarefas da Cobrança existem, são faturáveis, do mesmo Cliente e com a mesma Taxa efetiva, senão o app recusa e explica. Marcar a escolha com <code>[ASSUMPTION]</code> se não for confirmada.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <h3 class="finding-title">"Exatamente" conflita com o arredondamento por Item</h3>
+              <span class="finding-location">§4.3 FR-8, §5 NFR-3</span>
+            </header>
+            <div class="finding-note">FR-8 diz que "o A cobrar do Cliente diminui e o Cobrado aumenta exatamente pelo total da Cobrança". Mas A cobrar é calculado sem arredondar (tempo vezes taxa, FR-4), enquanto cada Item é "arredondado a duas casas no momento da cobrança e guardado assim" (NFR-3). A queda de A cobrar e a alta de Cobrado diferem em até meio centavo por Item, e um teste literal de FR-8 ou de NFR-2 falha.</div>
+            <div class="finding-fix"><strong>Fix:</strong> definir a regra de comparação, por exemplo: "o Cobrado aumenta exatamente pelo total guardado; o A cobrar diminui pelo mesmo total com tolerância de 0,005 por Item", ou arredondar também o A cobrar por Tarefa a duas casas antes de somar e declarar isso em NFR-3.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <h3 class="finding-title">FR-8 tem dois critérios de seleção incompatíveis</h3>
+              <span class="finding-location">§4.3 FR-8, §4.1 FR-1</span>
+            </header>
+            <div class="finding-note">O enunciado oferece Tarefas "com valor A cobrar maior que zero"; a primeira consequência oferece Tarefas "com Tempo registrado maior que o Tempo cobrado". Com a <code>[ASSUMPTION]</code> de FR-1 ("Taxa zero é válida"), uma Tarefa de Cliente com taxa zero tem tempo não cobrado e valor zero: entra por um critério e fica fora pelo outro.</div>
+            <div class="finding-fix"><strong>Fix:</strong> escolher um critério e repeti-lo nos dois lugares; se Tarefas de valor zero puderem ser cobradas (para registrar trabalho gratuito como entregue), dizer isso explicitamente.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <h3 class="finding-title">Alerta de Horas sem cliente usa tempo total, não tempo não cobrado</h3>
+              <span class="finding-location">§3 "Horas sem cliente", §4.2 FR-7</span>
+            </header>
+            <div class="finding-note">O Glossário define Horas sem cliente como "Tempo registrado em Tarefas faturáveis sem Cliente vinculado" e FR-7 dispara com "Tempo registrado maior que zero". A interface atual permite desvincular o Cliente de uma Tarefa (<code>TaskDetailPanel.tsx</code>, opção <code>none</code> que grava <code>clientId: null</code>). Uma Tarefa já cobrada por inteiro e depois desvinculada fica no alerta para sempre, e vinculá-la de novo não gera A cobrar nenhum, o que contradiz a promessa de FR-7 de que o tempo "passa a contar em A cobrar desse Cliente".</div>
+            <div class="finding-fix"><strong>Fix:</strong> basear o Glossário e FR-7 em tempo não cobrado (Tempo registrado menos Tempo cobrado) maior que zero, e mostrar esse tempo no alerta.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <h3 class="finding-title">Oráculo de FR-14 não é observável na versão anterior</h3>
+              <span class="finding-location">§4.4 FR-14</span>
+            </header>
+            <div class="finding-note">"o A cobrar de cada Cliente é igual à receita que a versão anterior mostrava para as Tarefas faturáveis daquele Cliente". A versão anterior não mostra receita por Cliente; o cartão arredonda a zero casas e inclui o timer em andamento (<code>TaskCard.tsx</code>, <code>currentRevenue</code>).</div>
+            <div class="finding-fix"><strong>Fix:</strong> escrever o oráculo como cálculo: "igual à soma de tempo vezes Taxa efetiva das Tarefas faturáveis do Cliente nos dados carregados", como já faz o addendum §3.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <h3 class="finding-title">Data de recebimento sem fonte definida</h3>
+              <span class="finding-location">§4.3 FR-10, UJ-3</span>
+            </header>
+            <div class="finding-note">FR-10 diz que "a data de recebimento é registrada", sem dizer se é a data do clique ou uma data informada. UJ-3 ("Dez dias depois, o dinheiro cai na conta") sugere que a data real do pagamento importa, e ela pode ser anterior à marcação.</div>
+            <div class="finding-fix"><strong>Fix:</strong> fixar "data do dia da marcação" ou "data informada pelo freelancer, padrão hoje", e marcar com <code>[ASSUMPTION]</code>.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <h3 class="finding-title">Aviso de Timer ativo sem destino para Tarefa sem Cliente</h3>
+              <span class="finding-location">§4.2 FR-6</span>
+            </header>
+            <div class="finding-note">"a Carteira exibe, no Cliente dessa Tarefa, um aviso". Para Tarefa faturável sem Cliente com Timer ativo, não há Cliente onde mostrar.</div>
+            <div class="finding-fix"><strong>Fix:</strong> dizer que o aviso aparece junto ao alerta de FR-7, ou que não aparece.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <h3 class="finding-title">NFR-6 por adjetivo</h3>
+              <span class="finding-location">§5 NFR-6</span>
+            </header>
+            <div class="finding-note">"sem atraso perceptível" não é um limite. Aceitável para os stakes, mas a história de performance não terá critério de aceite.</div>
+            <div class="finding-fix"><strong>Fix:</strong> dar um limite simples, por exemplo "a Carteira abre em menos de 200 ms com 50 Clientes, 500 Tarefas e 200 Cobranças em um notebook comum".</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Honestidade de escopo</h2>
+          <span class="verdict-pill verdict-strong">strong</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>As omissões estão explícitas. §7 lista o que fica fora com motivo quando é preciso ("dependem de gravar sessões de tempo"), §2.2 diz quem não é público, e o desvio do brief está declarado em §4.3 ("Isso estreita o que o brief previa"). O índice de suposições bate com o texto (17 tags inline, 17 entradas). A densidade de itens abertos (9 perguntas, 17 <code>[ASSUMPTION]</code>, 2 <code>[NOTE FOR PM]</code>) é alta, mas está bem para um exemplo de aula, e a triagem separou o que bloqueia do que não bloqueia.</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <h3 class="finding-title">Decisão de dinheiro feita sem marca</h3>
+              <span class="finding-location">§4.3 FR-11</span>
+            </header>
+            <div class="finding-note">"valorizado pela Taxa efetiva atual" é uma escolha de produto com efeito no valor (ver o achado high em Clareza de pronto) e não traz <code>[ASSUMPTION]</code> nem entra em §11, ao contrário de escolhas menores como a cor do Cliente.</div>
+            <div class="finding-fix"><strong>Fix:</strong> marcar com <code>[ASSUMPTION]</code> e indexar em §11, ou trocar pela regra decidida no achado high.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <h3 class="finding-title"><code>status: final</code> com dois bloqueantes abertos</h3>
+              <span class="finding-location">frontmatter, §10</span>
+            </header>
+            <div class="finding-note">O PRD se declara final enquanto as perguntas 1 e 2 bloqueiam os épicos. Não é erro, mas induz quem lê só o frontmatter a seguir direto para histórias.</div>
+            <div class="finding-fix"><strong>Fix:</strong> acrescentar ao §0 uma linha "Pronto para UX e arquitetura; épicos aguardam as perguntas 1 e 2 de §10".</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Usabilidade a jusante</h2>
+          <span class="verdict-pill verdict-adequate">adequate</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>O Glossário (§3) é o ponto mais forte para os workflows seguintes: define estados, entidades e fórmulas, e o addendum §4 já mapeia cada termo para um nome de código. IDs de FR, UJ, SM e NFR são contíguos e únicos, e as referências cruzadas resolvem. Cada UJ tem protagonista nomeada (Ana) com contexto inline. Os fatos de código do addendum conferem com <code>src/</code> (ver Notas mecânicas).</p>
+            <p>O que atrapalha a extração é um conceito central sem termo próprio e dois detalhes de exibição sem dono.</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">medium</span>
+              <h3 class="finding-title">Tempo não cobrado sem termo no Glossário</h3>
+              <span class="finding-location">§3, FR-7, FR-8, FR-11, FR-13, NFR-2</span>
+            </header>
+            <div class="finding-note">O mesmo conceito aparece como "tempo não cobrado" (FR-7, FR-8, NFR-2), "tempo A cobrar" (FR-13, misturando um estado de dinheiro com tempo) e "Tempo registrado menos Tempo cobrado" (FR-4, Glossário "A cobrar"). O addendum o chama de <code>unbilledSeconds</code>. Histórias e testes vão nomear isso de três jeitos.</div>
+            <div class="finding-fix"><strong>Fix:</strong> acrescentar ao Glossário "Tempo não cobrado: Tempo registrado menos Tempo cobrado de uma Tarefa" e usar só esse termo; em FR-13, trocar "tempo A cobrar" por "Tempo não cobrado".</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <h3 class="finding-title">"Total da Cobrança" usado sem definição</h3>
+              <span class="finding-location">FR-8, FR-10, FR-11, FR-12</span>
+            </header>
+            <div class="finding-note">O Glossário define o valor do Item, mas não o total da Cobrança. É óbvio (soma dos Itens), mas é o valor que move Cobrado e Recebido.</div>
+            <div class="finding-fix"><strong>Fix:</strong> acrescentar à entrada "Cobrança" do Glossário: "Total: soma dos valores dos seus Itens de cobrança".</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">low</span>
+              <h3 class="finding-title">Formato de valor sem regra por idioma</h3>
+              <span class="finding-location">UJ-2, FR-4, NFR-4</span>
+            </header>
+            <div class="finding-note">UJ-2 mostra "A cobrar 3.480" sem casas decimais e com ponto de milhar, FR-4 exige "duas casas decimais", e NFR-4 exige português e inglês. Separador decimal e de milhar ficam sem dono.</div>
+            <div class="finding-fix"><strong>Fix:</strong> resolver junto com a pergunta 2 e ajustar o exemplo de UJ-2 para o formato escolhido.</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Adequação de forma</h2>
+          <span class="verdict-pill verdict-strong">strong</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>A forma combina com o produto: capacidade de operador único, jornadas curtas e declaradas como tal ("Produto de operador único; as jornadas ficam curtas"), sem persona, com métricas operacionais em vez de métricas de uso. O detalhe técnico foi para o addendum, como deve ser num PRD que alimenta arquitetura. O tamanho (cerca de 4.360 palavras) fica no limite superior do alvo de 5 a 8 páginas; as condensações já identificadas no polish (ST-4, ST-8, ST-11) bastam para trazer de volta, sem perda de informação.</p>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <div class="mechanical">
+      <h3>Notas mecânicas</h3>
+      <ul>
+        <li><strong>IDs:</strong> FR-1 a FR-15, UJ-1 a UJ-5, NFR-1 a NFR-6, SM-1 a SM-4 e SM-C1 a SM-C2, todos contíguos e únicos. Referências a FR, §6, §10 e perguntas 3 e 9 resolvem.</li>
+        <li><strong>Índice de suposições:</strong> ida e volta completas: 17 <code>[ASSUMPTION]</code> inline, 17 entradas em §11, uma para uma. A tag de FR-11 é a da necessidade do desfazer, não a da reavaliação pela taxa atual.</li>
+        <li><strong>Rastreabilidade de métricas:</strong> SM-1 valida FR-4, FR-5, FR-8, FR-9, FR-10 e NFR-2, mas não FR-11, que é justamente o FR que pode quebrar a conservação. Incluir FR-11 em SM-1 depois de resolver o achado high.</li>
+        <li><strong>Rastreabilidade de jornadas:</strong> FR-6 não declara jornada (o caso de borda está em UJ-2); FR-1, último bullet, repete FR-15. Ambos já apontados no polish (ST-13, ST-5) e não aplicados.</li>
+        <li><strong>Caixa dos termos:</strong> a deriva fora dos FRs ("na carteira" em UJ-1, UJ-4 e UJ-5; "a cobrar" em §1 e UJ-4; "tarefa" em UJ-1) é a sobra conhecida do polish; não é repetida como achado.</li>
+        <li><strong>Fatos de código do addendum:</strong> conferidos em <code>HEAD</code> (<code>41c4671</code>; <code>src/</code> sem mudança desde <code>8f8755e</code>): <code>Client</code> sem arquivamento; <code>getTaskRate</code> testa <code>if (task.hourlyRate)</code>, então taxa própria 0 cai para a do Cliente; <code>DELETE_CLIENT</code> filtra o Cliente e zera <code>clientId</code>; nenhum componente despacha <code>ADD_CLIENT</code>, <code>UPDATE_CLIENT</code>, <code>DELETE_CLIENT</code> nem <code>UPDATE_TASK_TIME</code>; <code>getTotalRevenue</code> só no <code>Header</code>; <code>$</code> fixo em <code>Header.tsx</code>, <code>TaskCard.tsx</code>, <code>TaskDetailPanel.tsx</code> e <code>AddTaskDialog.tsx</code>; <code>TaskCard.tsx</code> soma o timer em andamento; <code>loadState</code> faz merge raso; vitest inclui <code>src/**/*.{test,spec}.{ts,tsx}</code> e o único teste é <code>src/test/example.test.ts</code>. Tudo confere.</li>
+        <li><strong>Observação sem achado:</strong> o <code>Header</code> também mostra horas faturáveis totais (<code>totalBillableHours</code>); FR-5 só trata da receita. Se a UX for redesenhar o cabeçalho, vale dizer se esse número fica.</li>
+      </ul>
+    </div>
+
+    <footer class="report-footer">
+      <div class="meta">
+        <span>Rubrica: .claude/skills/bmad-prd/assets/prd-validation-checklist.md</span>
+        <span>Revisão: review-rubric.md</span>
+        <span>Gerado em: 2026-12-02T02:17:26Z</span>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
